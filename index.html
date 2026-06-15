@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Drug-Food Interaction Knowledge Graph — Live Demo</title>
+<style>
+  :root {
+    --bg1: #0B1929;
+    --bg2: #112240;
+    --card: rgba(255,255,255,0.04);
+    --border: rgba(255,255,255,0.08);
+    --text: #E6F1FF;
+    --muted: #8AA0BC;
+    --muted2: #5C7494;
+    --teal: #4ECDC4;
+    --red: #FF6B6B;
+    --orange: #FFB74D;
+    --gray: #9E9E9E;
+    --drug: #4F8FE8;
+    --food: #66BB6A;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: 'Segoe UI', -apple-system, Roboto, Helvetica, Arial, sans-serif;
+    background: linear-gradient(135deg, var(--bg1) 0%, var(--bg2) 100%);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; }
+
+  .header { display:flex; align-items:center; gap:10px; margin-bottom:4px; }
+  .logo {
+    background: var(--teal); border-radius: 10px; width:38px; height:38px;
+    display:flex; align-items:center; justify-content:center; font-size:20px; flex-shrink:0;
+  }
+  h1 { font-size: 22px; font-weight:700; margin:0; letter-spacing:-0.02em; }
+  .subtitle { color: var(--muted); font-size: 13px; margin: 4px 0 24px 50px; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+
+  .chart-title { font-size:14px; font-weight:600; margin:0 0 4px 0; }
+  .chart-sub { font-size:12px; color:var(--muted); margin:0 0 16px 0; }
+
+  /* Chat input */
+  .chat-row { display:flex; gap:8px; }
+  .chat-input {
+    flex:1; background:#0d1b30; color:var(--text);
+    border:1px solid rgba(255,255,255,0.12); border-radius:8px;
+    padding:10px 12px; font-size:13px; font-family:inherit;
+  }
+  .chat-input:focus { outline: 1px solid var(--teal); }
+  .ask-btn {
+    background: var(--teal); color:#0B1929; border:none; border-radius:8px;
+    padding:10px 20px; font-weight:600; font-size:13px; cursor:pointer; white-space:nowrap;
+  }
+  .ask-btn:hover { opacity:0.9; }
+
+  .examples { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .example-chip {
+    background: rgba(78,205,196,0.1); color: var(--teal);
+    border:1px solid rgba(78,205,196,0.25); border-radius:6px;
+    padding:5px 10px; font-size:11px; cursor:pointer;
+  }
+  .example-chip:hover { background: rgba(78,205,196,0.18); }
+
+  /* Answer */
+  .answer-box {
+    background: rgba(78,205,196,0.08); border:1px solid rgba(78,205,196,0.25);
+    border-radius:10px; padding:14px 16px; margin-top:14px; font-size:13px; line-height:1.6;
+    display:none;
+  }
+  .answer-box.show { display:block; }
+  .answer-title { font-weight:600; color: var(--teal); margin-bottom:6px; font-size:12px; text-transform:uppercase; letter-spacing:0.05em;}
+
+  /* Interaction cards */
+  .interaction-card {
+    border-radius:10px; padding:12px 14px; margin-bottom:8px; border-left:4px solid;
+    font-size:12.5px; line-height:1.5;
+  }
+  .sev-High { background: rgba(255,107,107,0.08); border-color: var(--red); }
+  .sev-Moderate { background: rgba(255,183,77,0.08); border-color: var(--orange); }
+  .sev-Low { background: rgba(78,205,196,0.08); border-color: var(--teal); }
+  .sev-badge {
+    display:inline-block; font-size:10px; font-weight:700; padding:2px 8px;
+    border-radius:4px; margin-left:6px; text-transform:uppercase; letter-spacing:0.04em;
+  }
+  .badge-High { background: var(--red); color:#1a0000; }
+  .badge-Moderate { background: var(--orange); color:#1a0f00; }
+  .badge-Low { background: var(--teal); color:#001a17; }
+  .interaction-names { font-weight:600; }
+  .interaction-field { margin-top:4px; color: var(--muted); }
+  .interaction-field b { color: var(--text); }
+
+  /* Browse mode */
+  .browse-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:8px; margin-top:8px; }
+  .entity-chip {
+    background: rgba(255,255,255,0.05); border:1px solid var(--border); border-radius:8px;
+    padding:8px 10px; font-size:12px; cursor:pointer; text-align:center; transition: background 0.15s;
+  }
+  .entity-chip:hover { background: rgba(255,255,255,0.1); }
+  .entity-chip.drug { border-left:3px solid var(--drug); }
+  .entity-chip.food { border-left:3px solid var(--food); }
+  .entity-chip.active { background: rgba(78,205,196,0.15); border-color: var(--teal); }
+
+  .tabs { display:flex; gap:8px; margin-bottom:16px; }
+  .tab-btn {
+    background: rgba(255,255,255,0.04); border:1px solid var(--border); color:var(--muted);
+    border-radius:8px; padding:8px 16px; font-size:12px; font-weight:600; cursor:pointer;
+  }
+  .tab-btn.active { background: rgba(78,205,196,0.12); border-color: var(--teal); color: var(--teal); }
+
+  .tab-content { display:none; }
+  .tab-content.active { display:block; }
+
+  /* Graph */
+  #graph { width:100%; height:420px; }
+  .legend { display:flex; gap:16px; margin-top:12px; font-size:11px; color:var(--muted); flex-wrap:wrap; }
+  .legend-item { display:flex; align-items:center; gap:6px; }
+  .legend-dot { width:10px; height:10px; border-radius:50%; }
+  .legend-line { width:18px; height:2px; }
+
+  .disclaimer {
+    background: rgba(255,255,255,0.03); border-radius:10px; padding:12px 16px;
+    font-size:11.5px; color: var(--muted); margin-top:8px; line-height:1.6;
+  }
+
+  footer { font-size:11px; color: var(--muted2); text-align:center; margin-top:28px; }
+  footer a { color: var(--teal); text-decoration:none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="header">
+    <div class="logo">💊</div>
+    <h1>Drug-Food Interaction Assistant</h1>
+  </div>
+  <p class="subtitle">Live interactive demo · Knowledge Graph + RAG logic · 15 drugs, 15 foods, 30 interactions</p>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="ask">💬 Ask the Assistant</button>
+    <button class="tab-btn" data-tab="browse">🔍 Browse Interactions</button>
+    <button class="tab-btn" data-tab="graph">🕸️ Knowledge Graph</button>
+  </div>
+
+  <!-- TAB 1: Ask -->
+  <div class="tab-content active" id="tab-ask">
+    <div class="card">
+      <h3 class="chart-title">Ask about drug-food combinations</h3>
+      <p class="chart-sub">Type drug or food names mentioned in your question — the assistant searches the knowledge graph for direct and related interactions.</p>
+      <div class="chat-row">
+        <input type="text" class="chat-input" id="chatInput" placeholder="e.g. Can I take Warfarin with spinach and ibuprofen?">
+        <button class="ask-btn" onclick="askAssistant()">Ask</button>
+      </div>
+      <div class="examples" id="exampleChips"></div>
+      <div class="answer-box" id="answerBox">
+        <div class="answer-title">🤖 Answer</div>
+        <div id="answerText"></div>
+        <div id="answerCards"></div>
+      </div>
+    </div>
+    <div class="disclaimer">
+      ⚕️ <b>Disclaimer:</b> This is an educational demo using a small sample dataset (15 drugs, 15 foods, 30 interactions).
+      It is NOT a substitute for professional medical advice. Always consult a pharmacist or doctor.
+    </div>
+  </div>
+
+  <!-- TAB 2: Browse -->
+  <div class="tab-content" id="tab-browse">
+    <div class="card">
+      <h3 class="chart-title">Browse all interactions for a specific drug or food</h3>
+      <p class="chart-sub" id="browseSub">Tap a drug or food below to see its known interactions, sorted by severity.</p>
+      <div class="browse-grid" id="entityGrid"></div>
+      <div id="browseResults" style="margin-top:16px;"></div>
+    </div>
+  </div>
+
+  <!-- TAB 3: Graph -->
+  <div class="tab-content" id="tab-graph">
+    <div class="card">
+      <h3 class="chart-title">Interactive Knowledge Graph</h3>
+      <p class="chart-sub">Drugs (blue) and foods (green) connected by interaction edges. Red = High severity, Orange = Moderate, Gray = Low. Tap a node for details.</p>
+      <div id="graph"></div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:var(--drug)"></div>Drug</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--food)"></div>Food</div>
+        <div class="legend-item"><div class="legend-line" style="background:var(--red)"></div>High severity</div>
+        <div class="legend-item"><div class="legend-line" style="background:var(--orange)"></div>Moderate severity</div>
+        <div class="legend-item"><div class="legend-line" style="background:var(--gray)"></div>Low severity</div>
+      </div>
+      <div id="graphDetail" style="margin-top:14px;"></div>
+    </div>
+  </div>
+
+  <footer>
+    Logic mirrors the NetworkX + Claude API pipeline from the
+    <a href="https://github.com/yashwanthg854-coder/drug-interaction-kg" target="_blank">Drug Interaction KG</a>
+    project · Built by Yashwanth Kumar H C
+  </footer>
+
+</div>
+
+<script>
+// ── Embedded dataset (15 drugs, 15 foods, 30 interactions) ───────────────────
+const DATA = {"entities": {"D001": {"name": "Warfarin", "type": "drug", "category": "Anticoagulant", "detail": "Blood thinner to prevent clots"}, "D002": {"name": "Metformin", "type": "drug", "category": "Antidiabetic", "detail": "Type 2 diabetes management"}, "D003": {"name": "Ibuprofen", "type": "drug", "category": "NSAID", "detail": "Pain relief and anti-inflammatory"}, "D004": {"name": "Aspirin", "type": "drug", "category": "Antiplatelet", "detail": "Pain relief and blood thinning"}, "D005": {"name": "Simvastatin", "type": "drug", "category": "Statin", "detail": "Cholesterol management"}, "D006": {"name": "Levothyroxine", "type": "drug", "category": "Thyroid hormone", "detail": "Hypothyroidism treatment"}, "D007": {"name": "Lisinopril", "type": "drug", "category": "ACE inhibitor", "detail": "Blood pressure management"}, "D008": {"name": "Omeprazole", "type": "drug", "category": "Proton pump inhibitor", "detail": "Acid reflux treatment"}, "D009": {"name": "Amoxicillin", "type": "drug", "category": "Antibiotic", "detail": "Bacterial infection treatment"}, "D010": {"name": "Ciprofloxacin", "type": "drug", "category": "Antibiotic", "detail": "Bacterial infection treatment"}, "D011": {"name": "Digoxin", "type": "drug", "category": "Cardiac glycoside", "detail": "Heart failure management"}, "D012": {"name": "Spironolactone", "type": "drug", "category": "Diuretic", "detail": "Fluid retention and blood pressure"}, "D013": {"name": "Tetracycline", "type": "drug", "category": "Antibiotic", "detail": "Bacterial infection treatment"}, "D014": {"name": "Sertraline", "type": "drug", "category": "SSRI antidepressant", "detail": "Depression and anxiety"}, "D015": {"name": "Phenytoin", "type": "drug", "category": "Anticonvulsant", "detail": "Seizure control"}, "F001": {"name": "Grapefruit", "type": "food", "category": "Fruit", "detail": "Furanocoumarins"}, "F002": {"name": "Spinach", "type": "food", "category": "Leafy green", "detail": "Vitamin K"}, "F003": {"name": "Kale", "type": "food", "category": "Leafy green", "detail": "Vitamin K"}, "F004": {"name": "Broccoli", "type": "food", "category": "Vegetable", "detail": "Vitamin K"}, "F005": {"name": "Dairy products", "type": "food", "category": "Dairy", "detail": "Calcium"}, "F006": {"name": "Milk", "type": "food", "category": "Dairy", "detail": "Calcium"}, "F007": {"name": "Alcohol", "type": "food", "category": "Beverage", "detail": "Ethanol"}, "F008": {"name": "Bananas", "type": "food", "category": "Fruit", "detail": "Potassium"}, "F009": {"name": "Coffee", "type": "food", "category": "Beverage", "detail": "Caffeine"}, "F010": {"name": "Licorice", "type": "food", "category": "Confectionery", "detail": "Glycyrrhizin"}, "F011": {"name": "Cranberry juice", "type": "food", "category": "Beverage", "detail": "Salicylic acid compounds"}, "F012": {"name": "Tyramine-rich foods", "type": "food", "category": "Aged/fermented foods", "detail": "Tyramine"}, "F013": {"name": "Green tea", "type": "food", "category": "Beverage", "detail": "Vitamin K and Catechins"}, "F014": {"name": "Salt-rich foods", "type": "food", "category": "Processed foods", "detail": "Sodium"}, "F015": {"name": "High-fiber foods", "type": "food", "category": "Whole grains", "detail": "Fiber"}}, "interactions": [{"a": "D001", "b": "F002", "severity": "High", "mechanism": "Vitamin K promotes blood clotting and directly counteracts Warfarin's anticoagulant effect, reducing its efficacy.", "recommendation": "Maintain consistent intake of vitamin K rich foods; avoid sudden changes in spinach/kale consumption."}, {"a": "D001", "b": "F003", "severity": "High", "mechanism": "Vitamin K promotes blood clotting and directly counteracts Warfarin's anticoagulant effect, reducing its efficacy.", "recommendation": "Maintain consistent intake of vitamin K rich foods; avoid sudden changes."}, {"a": "D001", "b": "F004", "severity": "Moderate", "mechanism": "Broccoli contains vitamin K which can reduce Warfarin's blood-thinning effectiveness if consumed in large, inconsistent amounts.", "recommendation": "Keep portion sizes consistent week to week."}, {"a": "D001", "b": "F007", "severity": "High", "mechanism": "Alcohol affects liver enzymes that metabolize Warfarin, increasing bleeding risk unpredictably.", "recommendation": "Avoid alcohol or limit to occasional small amounts with medical guidance."}, {"a": "D001", "b": "F011", "severity": "Moderate", "mechanism": "Cranberry juice may inhibit the enzyme that breaks down Warfarin, increasing bleeding risk.", "recommendation": "Avoid large quantities of cranberry juice; monitor INR levels closely."}, {"a": "D003", "b": "F007", "severity": "Moderate", "mechanism": "Alcohol combined with Ibuprofen increases risk of stomach bleeding and ulcers due to combined irritation of stomach lining.", "recommendation": "Avoid alcohol while taking Ibuprofen, especially on an empty stomach."}, {"a": "D004", "b": "F007", "severity": "High", "mechanism": "Alcohol combined with Aspirin significantly increases risk of gastrointestinal bleeding.", "recommendation": "Avoid alcohol consumption while on regular Aspirin therapy."}, {"a": "D004", "b": "F011", "severity": "Low", "mechanism": "Cranberry juice may slightly enhance Aspirin's blood-thinning effect.", "recommendation": "Monitor for unusual bruising if consuming cranberry juice regularly."}, {"a": "D005", "b": "F001", "severity": "High", "mechanism": "Grapefruit inhibits CYP3A4 enzyme in the gut, causing Simvastatin to build up to dangerous levels in the bloodstream, increasing risk of muscle damage.", "recommendation": "Avoid grapefruit and grapefruit juice entirely while taking Simvastatin."}, {"a": "D006", "b": "F005", "severity": "Moderate", "mechanism": "Calcium in dairy products binds to Levothyroxine in the gut, reducing its absorption and effectiveness.", "recommendation": "Take Levothyroxine on empty stomach, wait at least 4 hours before consuming dairy."}, {"a": "D006", "b": "F006", "severity": "Moderate", "mechanism": "Calcium in milk binds to Levothyroxine, significantly reducing absorption into the bloodstream.", "recommendation": "Separate milk consumption from medication dose by 4 hours."}, {"a": "D006", "b": "F015", "severity": "Low", "mechanism": "High-fiber foods can slightly reduce the absorption rate of Levothyroxine if taken together.", "recommendation": "Take medication 30-60 minutes before high-fiber meals."}, {"a": "D007", "b": "F008", "severity": "Moderate", "mechanism": "Bananas are high in potassium, and Lisinopril already increases potassium retention, risking dangerous hyperkalemia (high potassium levels).", "recommendation": "Limit high-potassium foods like bananas; monitor potassium levels regularly."}, {"a": "D007", "b": "F014", "severity": "Low", "mechanism": "High salt intake can reduce the blood-pressure lowering effectiveness of Lisinopril.", "recommendation": "Maintain a low-sodium diet for optimal blood pressure control."}, {"a": "D008", "b": "F009", "severity": "Low", "mechanism": "Coffee may slightly reduce Omeprazole absorption if taken at the same time.", "recommendation": "Take Omeprazole 30 minutes before breakfast, separate from coffee."}, {"a": "D009", "b": "F005", "severity": "Low", "mechanism": "Dairy products can slightly reduce Amoxicillin absorption, though generally not clinically significant.", "recommendation": "Can be taken with or without food; minor dairy interaction is usually safe."}, {"a": "D010", "b": "F005", "severity": "High", "mechanism": "Calcium in dairy products binds strongly to Ciprofloxacin, forming complexes that drastically reduce drug absorption and effectiveness.", "recommendation": "Avoid dairy products 2 hours before and after taking Ciprofloxacin."}, {"a": "D010", "b": "F009", "severity": "Low", "mechanism": "Caffeine metabolism is slowed by Ciprofloxacin, potentially causing increased caffeine effects like jitteriness and rapid heartbeat.", "recommendation": "Limit coffee intake while on Ciprofloxacin to avoid excess stimulation."}, {"a": "D011", "b": "F008", "severity": "Moderate", "mechanism": "Low potassium levels (which can occur from inadequate banana/potassium intake combined with diuretics) increase Digoxin toxicity risk.", "recommendation": "Maintain stable potassium levels through diet; monitor Digoxin levels regularly."}, {"a": "D012", "b": "F008", "severity": "High", "mechanism": "Spironolactone is potassium-sparing, and combined with high-potassium foods like bananas, can cause dangerous hyperkalemia.", "recommendation": "Avoid excessive potassium-rich foods including bananas while on Spironolactone."}, {"a": "D013", "b": "F005", "severity": "High", "mechanism": "Calcium in dairy binds to Tetracycline forming insoluble complexes that prevent absorption, making the antibiotic ineffective.", "recommendation": "Avoid dairy products 2 hours before and after Tetracycline dose."}, {"a": "D013", "b": "F006", "severity": "High", "mechanism": "Milk significantly reduces Tetracycline absorption through calcium chelation, reducing antibiotic effectiveness.", "recommendation": "Take Tetracycline on empty stomach, separated from milk by 2+ hours."}, {"a": "D014", "b": "F012", "severity": "High", "mechanism": "Tyramine-rich foods combined with certain antidepressants can cause dangerous spikes in blood pressure (hypertensive crisis).", "recommendation": "Avoid aged cheeses, cured meats, and fermented foods while on Sertraline, especially when starting treatment."}, {"a": "D014", "b": "F007", "severity": "Moderate", "mechanism": "Alcohol can worsen depression symptoms and increase drowsiness/dizziness side effects of Sertraline.", "recommendation": "Avoid or limit alcohol consumption while on Sertraline."}, {"a": "D015", "b": "F015", "severity": "Low", "mechanism": "High-fiber foods and certain nutritional supplements can reduce Phenytoin absorption, lowering seizure protection.", "recommendation": "Separate high-fiber meals from Phenytoin dosing by 1-2 hours."}, {"a": "D015", "b": "F004", "severity": "Low", "mechanism": "Vitamin K rich foods like broccoli generally don't interact significantly with Phenytoin, but folate-rich foods may affect drug levels.", "recommendation": "Maintain consistent diet; inform doctor of major dietary changes."}, {"a": "D002", "b": "F007", "severity": "Moderate", "mechanism": "Alcohol combined with Metformin increases the risk of lactic acidosis, a serious metabolic complication.", "recommendation": "Avoid excessive alcohol consumption while taking Metformin."}, {"a": "D001", "b": "D004", "severity": "High", "mechanism": "Both Warfarin and Aspirin affect blood clotting through different mechanisms; combined use significantly increases bleeding risk.", "recommendation": "Combination requires close medical supervision and INR monitoring."}, {"a": "D001", "b": "D003", "severity": "High", "mechanism": "Ibuprofen combined with Warfarin increases bleeding risk through both anticoagulant effect and stomach lining irritation.", "recommendation": "Avoid combination; use acetaminophen for pain relief instead if possible."}, {"a": "D007", "b": "D012", "severity": "Moderate", "mechanism": "Both Lisinopril and Spironolactone increase potassium retention; combined use raises risk of hyperkalemia.", "recommendation": "Regular potassium level monitoring required when combined."}]};
+
+const SEV_ORDER = {"High": 0, "Moderate": 1, "Low": 2};
+const SEV_COLOR = {"High": "#FF6B6B", "Moderate": "#FFB74D", "Low": "#9E9E9E"};
+
+// ── Build adjacency map ───────────────────────────────────────────────────────
+const adjacency = {};
+for (const id in DATA.entities) adjacency[id] = [];
+DATA.interactions.forEach(inter => {
+  adjacency[inter.a].push({ other: inter.b, ...inter });
+  adjacency[inter.b].push({ other: inter.a, ...inter });
+});
+
+function findEntityByName(query) {
+  const q = query.toLowerCase().trim();
+  // exact match
+  for (const id in DATA.entities) {
+    if (DATA.entities[id].name.toLowerCase() === q) return id;
+  }
+  // substring match
+  for (const id in DATA.entities) {
+    const name = DATA.entities[id].name.toLowerCase();
+    if (q.includes(name) || name.includes(q)) return id;
+  }
+  return null;
+}
+
+function extractEntities(text) {
+  const found = [];
+  const lower = text.toLowerCase();
+  for (const id in DATA.entities) {
+    const name = DATA.entities[id].name.toLowerCase();
+    if (lower.includes(name)) found.push(id);
+  }
+  return found;
+}
+
+function getInteractionsFor(id) {
+  const list = adjacency[id].slice();
+  list.sort((x, y) => SEV_ORDER[x.severity] - SEV_ORDER[y.severity]);
+  return list;
+}
+
+function findDirectInteraction(idA, idB) {
+  return DATA.interactions.find(i =>
+    (i.a === idA && i.b === idB) || (i.a === idB && i.b === idA)
+  );
+}
+
+// ── TAB SWITCHING ────────────────────────────────────────────────────────────
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+    if (btn.dataset.tab === 'graph') drawGraph();
+  });
+});
+
+// ── TAB 1: ASK ASSISTANT ─────────────────────────────────────────────────────
+const EXAMPLES = [
+  "Can I take Warfarin with spinach and ibuprofen?",
+  "What should I avoid while on Simvastatin?",
+  "Is it safe to drink milk with Tetracycline?",
+  "Can I combine Lisinopril and Spironolactone?",
+];
+
+function renderExamples() {
+  const container = document.getElementById('exampleChips');
+  EXAMPLES.forEach(ex => {
+    const chip = document.createElement('span');
+    chip.className = 'example-chip';
+    chip.textContent = ex;
+    chip.onclick = () => { document.getElementById('chatInput').value = ex; askAssistant(); };
+    container.appendChild(chip);
+  });
+}
+
+function severityCard(entA, entB, inter) {
+  return `<div class="interaction-card sev-${inter.severity}">
+    <span class="interaction-names">${DATA.entities[entA].name} \u2194 ${DATA.entities[entB].name}</span>
+    <span class="sev-badge badge-${inter.severity}">${inter.severity}</span>
+    <div class="interaction-field"><b>Mechanism:</b> ${inter.mechanism}</div>
+    <div class="interaction-field"><b>Recommendation:</b> ${inter.recommendation}</div>
+  </div>`;
+}
+
+function askAssistant() {
+  const query = document.getElementById('chatInput').value.trim();
+  const box = document.getElementById('answerBox');
+  const textEl = document.getElementById('answerText');
+  const cardsEl = document.getElementById('answerCards');
+
+  if (!query) return;
+
+  const entities = extractEntities(query);
+  box.classList.add('show');
+  cardsEl.innerHTML = '';
+
+  if (entities.length === 0) {
+    textEl.innerHTML = "I couldn't identify any known drugs or foods in your question. Try mentioning specific names like 'Warfarin', 'Grapefruit', or 'Aspirin'.";
+    return;
+  }
+
+  // Find direct interactions between pairs
+  const directPairs = [];
+  for (let i = 0; i < entities.length; i++) {
+    for (let j = i + 1; j < entities.length; j++) {
+      const inter = findDirectInteraction(entities[i], entities[j]);
+      if (inter) directPairs.push({ a: entities[i], b: entities[j], inter });
+    }
+  }
+
+  const names = entities.map(id => DATA.entities[id].name);
+  textEl.innerHTML = `<b>Identified:</b> ${names.join(', ')}<br><br>`;
+
+  if (directPairs.length > 0) {
+    const highSev = directPairs.filter(p => p.inter.severity === 'High');
+    if (highSev.length > 0) {
+      textEl.innerHTML += `\u26a0\ufe0f This combination includes <b>${highSev.length} high-severity interaction(s)</b>. Please review the details below carefully and consult a pharmacist before combining these.`;
+    } else {
+      textEl.innerHTML += `This combination has ${directPairs.length} known interaction(s) of moderate/low severity \u2014 review the details below.`;
+    }
+    directPairs.forEach(p => {
+      cardsEl.innerHTML += severityCard(p.a, p.b, p.inter);
+    });
+  } else {
+    textEl.innerHTML += `No direct interactions found between these items in the knowledge graph. Below are other known interactions for each item that may still be relevant.`;
+  }
+
+  // Show top interactions for each entity (for additional context)
+  cardsEl.innerHTML += `<div style="margin-top:10px; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:0.05em;">Other known interactions</div>`;
+  entities.forEach(id => {
+    const inters = getInteractionsFor(id).slice(0, 2);
+    inters.forEach(inter => {
+      // skip if already shown as direct pair
+      const alreadyShown = directPairs.some(p =>
+        (p.a === id && p.b === inter.other) || (p.b === id && p.a === inter.other));
+      if (!alreadyShown) {
+        cardsEl.innerHTML += severityCard(id, inter.other, inter);
+      }
+    });
+  });
+}
+
+document.getElementById('chatInput').addEventListener('keypress', (e) => {
+  if (e.key === 'Enter') askAssistant();
+});
+
+// ── TAB 2: BROWSE ────────────────────────────────────────────────────────────
+function renderEntityGrid() {
+  const grid = document.getElementById('entityGrid');
+  const sortedIds = Object.keys(DATA.entities).sort((a, b) =>
+    DATA.entities[a].name.localeCompare(DATA.entities[b].name));
+
+  sortedIds.forEach(id => {
+    const ent = DATA.entities[id];
+    const chip = document.createElement('div');
+    chip.className = `entity-chip ${ent.type}`;
+    chip.textContent = ent.name;
+    chip.dataset.id = id;
+    chip.onclick = () => selectEntity(id);
+    grid.appendChild(chip);
+  });
+}
+
+function selectEntity(id) {
+  document.querySelectorAll('.entity-chip').forEach(c => c.classList.remove('active'));
+  document.querySelector(`.entity-chip[data-id="${id}"]`).classList.add('active');
+
+  const ent = DATA.entities[id];
+  const inters = getInteractionsFor(id);
+  const resultsEl = document.getElementById('browseResults');
+
+  let html = `<div style="margin-bottom:10px;">
+    <b style="font-size:14px;">${ent.name}</b> — ${ent.category}<br>
+    <span style="font-size:12px; color:var(--muted);">${ent.type === 'drug' ? 'Common use' : 'Key compound'}: ${ent.detail}</span>
+  </div>`;
+  html += `<div style="font-size:12px; color:var(--muted); margin-bottom:8px;">Found ${inters.length} interaction(s)</div>`;
+
+  inters.forEach(inter => {
+    const icon = inter.severity === 'High' ? '\ud83d\udd34' : inter.severity === 'Moderate' ? '\ud83d\udfe1' : '\ud83d\udfe2';
+    html += `<div class="interaction-card sev-${inter.severity}">
+      ${icon} <span class="interaction-names">${DATA.entities[inter.other].name}</span> (${DATA.entities[inter.other].type})
+      <span class="sev-badge badge-${inter.severity}">${inter.severity}</span>
+      <div class="interaction-field"><b>Mechanism:</b> ${inter.mechanism}</div>
+      <div class="interaction-field"><b>Recommendation:</b> ${inter.recommendation}</div>
+    </div>`;
+  });
+
+  resultsEl.innerHTML = html;
+}
+
+// ── TAB 3: GRAPH ─────────────────────────────────────────────────────────────
+let graphDrawn = false;
+let nodePositions = {};
+
+function computeLayout() {
+  const drugIds = Object.keys(DATA.entities).filter(id => DATA.entities[id].type === 'drug');
+  const foodIds = Object.keys(DATA.entities).filter(id => DATA.entities[id].type === 'food');
+
+  const w = 860, h = 420;
+  const cx = w / 2, cy = h / 2;
+
+  drugIds.forEach((id, i) => {
+    const angle = (i / drugIds.length) * Math.PI * 2 - Math.PI / 2;
+    const r = 110;
+    nodePositions[id] = { x: cx + r * Math.cos(angle) * 0.85, y: cy + r * Math.sin(angle) * 0.85 };
+  });
+
+  foodIds.forEach((id, i) => {
+    const angle = (i / foodIds.length) * Math.PI * 2 - Math.PI / 2;
+    const r = 190;
+    nodePositions[id] = { x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle) };
+  });
+}
+
+function drawGraph() {
+  if (graphDrawn) return;
+  graphDrawn = true;
+  computeLayout();
+
+  const container = document.getElementById('graph');
+  const w = container.clientWidth || 860;
+  const h = 420;
+
+  let svg = `<svg width="${w}" height="${h}" viewBox="0 0 860 420" style="width:100%; height:auto;">`;
+
+  // Edges
+  DATA.interactions.forEach(inter => {
+    const p1 = nodePositions[inter.a];
+    const p2 = nodePositions[inter.b];
+    const color = SEV_COLOR[inter.severity];
+    const width = inter.severity === 'High' ? 2.5 : inter.severity === 'Moderate' ? 1.5 : 1;
+    svg += `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="${color}" stroke-width="${width}" opacity="0.45" />`;
+  });
+
+  // Nodes
+  for (const id in DATA.entities) {
+    const ent = DATA.entities[id];
+    const p = nodePositions[id];
+    const color = ent.type === 'drug' ? '#4F8FE8' : '#66BB6A';
+    const r = ent.type === 'drug' ? 7 : 6;
+
+    svg += `<g class="node-g" data-id="${id}" style="cursor:pointer;">
+      <circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${color}" stroke="#0B1929" stroke-width="1.5" />
+      <text x="${p.x}" y="${p.y - r - 4}" fill="#E6F1FF" font-size="9" text-anchor="middle" font-family="Segoe UI, sans-serif">${ent.name}</text>
+    </g>`;
+  }
+
+  svg += `</svg>`;
+  container.innerHTML = svg;
+
+  // Click handlers
+  container.querySelectorAll('.node-g').forEach(g => {
+    g.addEventListener('click', () => showGraphDetail(g.dataset.id));
+  });
+}
+
+function showGraphDetail(id) {
+  const ent = DATA.entities[id];
+  const inters = getInteractionsFor(id);
+  const detailEl = document.getElementById('graphDetail');
+
+  let html = `<div style="border-top:1px solid var(--border); padding-top:12px;">
+    <b style="font-size:14px;">${ent.name}</b>
+    <span style="font-size:11px; color:var(--muted); margin-left:6px;">(${ent.type}, ${ent.category})</span>
+    <div style="font-size:12px; color:var(--muted); margin:4px 0 10px 0;">${inters.length} connection(s) in the graph</div>`;
+
+  inters.forEach(inter => {
+    html += `<div class="interaction-card sev-${inter.severity}" style="font-size:11.5px;">
+      <span class="interaction-names">${DATA.entities[inter.other].name}</span>
+      <span class="sev-badge badge-${inter.severity}">${inter.severity}</span>
+      <div class="interaction-field">${inter.recommendation}</div>
+    </div>`;
+  });
+
+  html += `</div>`;
+  detailEl.innerHTML = html;
+}
+
+// ── INIT ─────────────────────────────────────────────────────────────────────
+renderExamples();
+renderEntityGrid();
+window.addEventListener('resize', () => { graphDrawn = false; drawGraph(); });
+</script>
+</body>
+</html>
